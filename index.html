@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BBA Page Editor · The Hormone Fix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;700;800&family=Anton&family=Bebas+Neue&family=Oswald:wght@400;600;700&family=Montserrat:wght@400;600;800&family=Poppins:wght@400;600;800&family=Playfair+Display:wght@400;700;800&family=Lora:wght@400;600;700&family=Roboto+Slab:wght@400;700&family=Space+Grotesk:wght@400;600;700&family=DM+Sans:wght@400;600;700&family=Caveat:wght@400;700&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+  :root { --accent:#38b6ff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:#0a0a0a; color:#fff; font-family:'Helvetica Neue', Arial, sans-serif; display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+
+  #topbar { position:sticky; top:0; z-index:30; background:#000; border-bottom:1px solid #1c1c1c; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .dot { width:10px; height:10px; border-radius:2px; background:var(--accent); }
+  .title { font-weight:800; letter-spacing:-0.02em; font-size:15px; }
+  .sub { font-size:12px; opacity:.45; }
+  .topright { display:flex; align-items:center; gap:10px; font-size:12px; }
+  #status { opacity:.5; min-width:90px; text-align:right; }
+  .tbtn { background:#1c1c1c; color:#fff; border:1px solid #2a2a2a; border-radius:7px; padding:6px 11px; font-size:12px; font-weight:600; cursor:pointer; }
+
+  #main { display:flex; flex:1; min-height:0; }
+  #rail { width:170px; border-right:1px solid #1c1c1c; padding:14px; background:#0d0d0d; flex-shrink:0; overflow-y:auto; }
+  #rail .label { font-size:11px; text-transform:uppercase; letter-spacing:.08em; opacity:.4; margin-bottom:10px; }
+  .addbtn { background:#161616; color:#fff; border:1px solid #2a2a2a; border-radius:7px; padding:6px 11px; font-size:12px; font-weight:600; cursor:pointer; display:block; width:100%; text-align:left; margin-bottom:6px; }
+  .floatbtn { background:var(--accent); color:#000; border:none; border-radius:7px; padding:7px 11px; font-size:12px; font-weight:800; cursor:pointer; display:block; width:100%; text-align:left; }
+  .hint { font-size:11px; opacity:.3; margin-top:16px; line-height:1.5; }
+
+  #canvas { flex:1; overflow-y:auto; padding:40px 0; background:radial-gradient(circle at 50% 0%, #141414 0%, #000 60%); position:relative; }
+  #page { max-width:760px; margin:0 auto; padding:0 28px; }
+  .footer { text-align:center; padding:40px 0 20px; font-size:12px; opacity:.25; }
+
+  .block { position:relative; padding:10px 14px 10px 30px; margin:2px 0; border-radius:10px; border:1px solid transparent; transition:background .15s, border .15s; }
+  .block.sel { border-color:var(--accent); background:rgba(56,182,255,.06); }
+  .block.over { outline:2px dashed var(--accent); }
+  .block.dragging { opacity:.4; }
+  .grip { position:absolute; left:6px; top:0; bottom:0; width:18px; display:flex; align-items:center; justify-content:center; cursor:grab; color:#444; font-size:14px; user-select:none; }
+
+  .toolbar { position:absolute; top:-14px; right:8px; display:flex; gap:4px; background:#000; border:1px solid #2a2a2a; border-radius:8px; padding:3px 4px; z-index:10; }
+  .typesel { position:absolute; top:-14px; left:8px; z-index:10; }
+  .tb { width:22px; height:22px; border-radius:5px; border:1px solid #2a2a2a; background:#111; color:#fff; font-size:12px; cursor:pointer; line-height:1; }
+  .tb.danger { background:#2a0f0f; color:#ff6b6b; }
+  select.mini { background:#111; color:#fff; border:1px solid #2a2a2a; border-radius:5px; font-size:11px; padding:2px 4px; }
+
+  [contenteditable] { outline:none; white-space:pre-wrap; cursor:text; }
+  .eyebrow { color:var(--accent); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.14em; }
+  .h1 { font-size:40px; font-weight:800; line-height:1.05; letter-spacing:-0.03em; }
+  .h2 { font-size:28px; font-weight:800; line-height:1.12; letter-spacing:-0.02em; }
+  .h3 { font-size:20px; font-weight:700; line-height:1.2; }
+  .body { font-size:16px; font-weight:400; line-height:1.6; color:#cfcfcf; }
+  .meta { font-size:13px; font-weight:600; color:#8a8a8a; }
+  .list { font-size:16px; font-weight:400; line-height:1.7; color:#cfcfcf; }
+  .button { display:inline-block; background:var(--accent); color:#000; font-weight:800; font-size:15px; padding:13px 26px; border-radius:10px; }
+  .divider-line { height:1px; background:#1c1c1c; margin:18px 0; }
+
+  .imgwrap img { max-width:100%; display:block; margin:0 auto; border-radius:8px; }
+  .imgph { border:1px dashed #333; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#555; font-size:13px; }
+  .imgctrl { margin-top:10px; display:flex; gap:6px; align-items:center; }
+  .imgctrl input[type=text], .imgctrl input[type=number] { background:#111; border:1px solid #2a2a2a; border-radius:6px; color:#fff; font-size:12px; padding:7px 8px; }
+  .uploadbtn { background:var(--accent); color:#000; border:none; border-radius:6px; font-size:12px; font-weight:700; padding:7px 12px; cursor:pointer; white-space:nowrap; }
+
+  .card { border:1px solid #1c1c1c; border-radius:14px; padding:18px; background:#0d0d0d; display:flex; gap:16px; align-items:flex-start; }
+  .card img { width:120px; height:150px; object-fit:cover; border-radius:10px; flex-shrink:0; }
+  .card .ph { width:120px; height:150px; border:1px dashed #333; border-radius:10px; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#555; font-size:11px; }
+  .card .cname { font-size:20px; font-weight:800; letter-spacing:-0.01em; }
+  .card .cstat { font-size:12px; font-weight:700; color:var(--accent); letter-spacing:.06em; margin:4px 0 8px; }
+  .card .cquote { font-size:14px; line-height:1.55; color:#bdbdbd; }
+
+  .float { position:absolute; z-index:20; border:1px solid transparent; border-radius:8px; padding:8px; cursor:move; }
+  .float.sel { border-color:var(--accent); background:rgba(56,182,255,.08); }
+  .float .ftool { position:absolute; top:-34px; left:0; display:flex; gap:4px; background:#000; border:1px solid #2a2a2a; border-radius:8px; padding:4px 5px; align-items:center; z-index:25; }
+  .float .ftool input[type=number] { width:46px; background:#111; border:1px solid #2a2a2a; border-radius:5px; color:#fff; font-size:11px; padding:3px 4px; }
+  .float .ftool input[type=color] { width:26px; height:24px; background:#111; border:1px solid #2a2a2a; border-radius:5px; padding:0; cursor:pointer; }
+  .float .bbtn { width:24px; height:24px; border-radius:5px; border:1px solid #2a2a2a; background:#111; color:#fff; font-weight:800; font-size:12px; cursor:pointer; }
+  .float .bbtn.on { background:var(--accent); color:#000; }
+  .float .resize { position:absolute; right:-6px; bottom:-6px; width:14px; height:14px; border-radius:3px; background:var(--accent); border:2px solid #000; cursor:ew-resize; }
+
+  /* properties panel */
+  #props { width:240px; border-left:1px solid #1c1c1c; background:#0d0d0d; flex-shrink:0; overflow-y:auto; padding:16px; }
+  #props.hidden { display:none; }
+  #props .ptitle { font-size:11px; text-transform:uppercase; letter-spacing:.08em; opacity:.4; margin-bottom:4px; }
+  #props .pkind { font-size:14px; font-weight:800; margin-bottom:16px; color:var(--accent); }
+  .pgroup { margin-bottom:16px; }
+  .pgroup > .glabel { font-size:11px; text-transform:uppercase; letter-spacing:.06em; opacity:.5; margin-bottom:8px; }
+  .prow { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .prow label { font-size:12px; opacity:.7; width:64px; flex-shrink:0; }
+  .prow input[type=number], .prow input[type=text], .prow select { flex:1; min-width:0; background:#111; border:1px solid #2a2a2a; border-radius:6px; color:#fff; font-size:12px; padding:6px 8px; }
+  .prow input[type=color] { width:34px; height:30px; background:#111; border:1px solid #2a2a2a; border-radius:6px; padding:2px; cursor:pointer; }
+  .pquad { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .pquad .qcell { display:flex; flex-direction:column; gap:3px; }
+  .pquad .qcell span { font-size:10px; opacity:.5; }
+  .pquad .qcell input { background:#111; border:1px solid #2a2a2a; border-radius:6px; color:#fff; font-size:12px; padding:5px 6px; width:100%; }
+  .palign { display:flex; gap:4px; }
+  .palign button { flex:1; background:#111; border:1px solid #2a2a2a; border-radius:6px; color:#fff; font-size:13px; padding:6px 0; cursor:pointer; }
+  .palign button.on { background:var(--accent); color:#000; }
+  .pnote { font-size:11px; opacity:.3; line-height:1.5; margin-top:8px; }
+</style>
+</head>
+<body>
+  <div id="topbar">
+    <div class="brand"><div class="dot"></div><span class="title">BBA Page Editor</span><span class="sub">The Hormone Fix Webinar</span></div>
+    <div class="topright"><span id="status">All changes saved</span><button class="tbtn" id="resetBtn">Reset</button></div>
+  </div>
+  <div id="main">
+    <div id="rail">
+      <div class="label">Add block</div>
+      <div id="addBtns"></div>
+      <div style="height:12px"></div>
+      <button class="floatbtn" id="addFloatBtn">+ Floating text</button>
+      <div style="height:6px"></div>
+      <button class="floatbtn" id="addFloatImgBtn">+ Floating image</button>
+      <div class="hint">Drag blocks by the &#10239; grip. Click text to edit. Select a block then Add to insert below it. Double-click empty canvas to drop a floating text box.</div>
+    </div>
+    <div id="canvas">
+      <div id="page"></div>
+      <div class="footer">Better Body Academy · You only get one body. Let's actually use it.</div>
+    </div>
+    <div id="props" class="hidden"></div>
+  </div>
+
+<script>
+(function(){
+  var ACCENT = "#38b6ff";
+  var IMG = "https://bba-webinar-page.vercel.app/img";
+  var BKEY = "bba_html_blocks_v1", FKEY = "bba_html_floats_v1";
+
+  var TYPE_LABELS = { eyebrow:"Eyebrow", h1:"Heading XL", h2:"Heading L", h3:"Heading M", body:"Body", meta:"Meta", list:"List", button:"Button", image:"Image", card:"Case Study", divider:"Divider" };
+  var ADD_TYPES = ["eyebrow","h1","h2","h3","body","meta","list","button","image","card","divider"];
+  var TEXT_TYPES = ["eyebrow","h1","h2","h3","body","meta","list","button"];
+
+  // font family picker — BBA brand fonts first, then a Canva-style spread
+  var FONTS = [
+    { label:"Default (Helvetica)", val:"" },
+    { label:"Archivo Black (BBA)", val:"'Archivo Black', sans-serif" },
+    { label:"Inter (BBA)", val:"'Inter', sans-serif" },
+    { label:"Anton", val:"'Anton', sans-serif" },
+    { label:"Bebas Neue", val:"'Bebas Neue', sans-serif" },
+    { label:"Oswald", val:"'Oswald', sans-serif" },
+    { label:"Montserrat", val:"'Montserrat', sans-serif" },
+    { label:"Poppins", val:"'Poppins', sans-serif" },
+    { label:"Space Grotesk", val:"'Space Grotesk', sans-serif" },
+    { label:"DM Sans", val:"'DM Sans', sans-serif" },
+    { label:"Playfair Display", val:"'Playfair Display', serif" },
+    { label:"Lora", val:"'Lora', serif" },
+    { label:"Roboto Slab", val:"'Roboto Slab', serif" },
+    { label:"Caveat (handwritten)", val:"'Caveat', cursive" },
+    { label:"Pacifico (script)", val:"'Pacifico', cursive" }
+  ];
+
+  var SEED = [
+    { id:"b1", type:"image", src:IMG+"/bba-logo-transparent.png", h:46, label:"Logo" },
+    { id:"b2", type:"eyebrow", text:"The Hormone Fix · For Women 35+" },
+    { id:"b3", type:"h1", text:"The Hormone Fix for stubborn weight gain after 35." },
+    { id:"b4", type:"body", text:"A 60-minute live class for women who are doing everything right and still can't shift the weight. We'll show you why your body changed, what's actually going on with your hormones, and the exact next step that works for women in our community." },
+    { id:"b5", type:"meta", text:"Host · BBA Coaching Team    Duration · 60 min + 10 min Q&A    For · Women 35–60" },
+    { id:"b6", type:"image", src:IMG+"/bba-badge.png", h:90, label:"Transformation Team badge" },
+    { id:"b7", type:"divider" },
+    { id:"b8", type:"eyebrow", text:"Welcome" },
+    { id:"b9", type:"h2", text:"Glad you're here." },
+    { id:"b10", type:"body", text:"Take a breath. Grab a notebook. The next hour is the one we built for women who are tired of being told to \"just eat less and move more\" when they already know that isn't the problem." },
+    { id:"b11", type:"divider" },
+    { id:"b12", type:"eyebrow", text:"What you'll walk away with" },
+    { id:"b13", type:"h2", text:"Three things, in one hour." },
+    { id:"b14", type:"list", text:"The real reason fat loss stops working for most women after 35, and how to tell which hormone is driving yours.\nWhy high-protein, low-carb, and \"just walk more\" plans backfire when your cortisol is high and your estrogen is shifting.\nThe 3-pillar BBA framework our coaching team uses with women in this exact stage of life." },
+    { id:"b15", type:"divider" },
+    { id:"b16", type:"eyebrow", text:"What's actually going on" },
+    { id:"b17", type:"h2", text:"Three hormones shift between 35 and menopause. They run the show." },
+    { id:"b18", type:"h3", text:"Estrogen" },
+    { id:"b19", type:"body", text:"Drops unevenly, which changes where you store fat and how your body responds to carbs." },
+    { id:"b20", type:"h3", text:"Cortisol" },
+    { id:"b21", type:"body", text:"Rises with stress, broken sleep, and under-eating. Cortisol is the single biggest blocker we see." },
+    { id:"b22", type:"h3", text:"Insulin" },
+    { id:"b23", type:"body", text:"Becomes less efficient. Even \"healthy\" carb intake can drive belly fat retention when this is off." },
+    { id:"b24", type:"divider" },
+    { id:"b25", type:"eyebrow", text:"Who's running this room" },
+    { id:"b26", type:"h2", text:"Better Body Academy." },
+    { id:"b27", type:"body", text:"We're a coaching team that has worked with hundreds of women through perimenopause, postpartum recovery, and the \"I used to know my body\" stage. Eight years of programming refined through real client data, not theory." },
+    { id:"b28", type:"image", src:IMG+"/team-transformation.jpeg", h:280, label:"Team transformation photo" },
+    { id:"b29", type:"divider" },
+    { id:"b30", type:"card", eyebrow:"Case Study · 01 · 17 KGS Loss", src:IMG+"/vikki-m.jpg", name:"Vikki M · 57 years", stat:"17 KGS LOSS · WAIST 27 CM LOSS", quote:"There's never been a more sceptical starter than Vikki. She'd lost all hope and self belief, and this was her last attempt before giving up. Fast forward six months, she's perhaps the most transformed woman in our history." },
+    { id:"b31", type:"card", eyebrow:"Case Study · 02", src:IMG+"/linda-j.jpg", name:"Linda J · 53 years", stat:"15 KGS LOSS · WAIST 11 CM LOSS", quote:"After having 2 kids 21 months apart, Linda felt it was time to prioritise herself again. She started an emotional eating, non-sleeping hot mess. Now she's back in a bikini." },
+    { id:"b32", type:"divider" },
+    { id:"b33", type:"eyebrow", text:"The framework" },
+    { id:"b34", type:"h2", text:"The 3 pillars we use with every woman in this stage." },
+    { id:"b35", type:"list", text:"Nutrition for your hormones — protein, fibre, and carb timing built around your cycle stage and cortisol load.\nStrength-led training — 3-4 short, heavy sessions per week that protect your metabolism.\nRecovery + accountability — sleep, stress, and a coach who actually checks in." },
+    { id:"b36", type:"divider" },
+    { id:"b37", type:"eyebrow", text:"Your next step" },
+    { id:"b38", type:"h1", text:"Book your Game Plan Call." },
+    { id:"b39", type:"body", text:"A 30-minute call with a BBA coach. We map your hormones, your history, and the exact next step. No pitch deck. No pressure." },
+    { id:"b40", type:"button", text:"Book My Game Plan Call" }
+  ];
+
+  // ---- safe storage (works on disk via localStorage; degrades in sandbox) ----
+  var mem = {};
+  function save(key, val){
+    try { localStorage.setItem(key, val); }
+    catch(e){ mem[key] = val; }
+  }
+  function load(key){
+    try { var v = localStorage.getItem(key); return v != null ? v : (mem[key]||null); }
+    catch(e){ return mem[key]||null; }
+  }
+
+  var blocks = [], floats = [], selected = null, selFloat = null;
+  var saveTimer = null;
+
+  function loadState(){
+    var b = load(BKEY), f = load(FKEY);
+    try { blocks = b ? JSON.parse(b) : SEED.slice(); } catch(e){ blocks = SEED.slice(); }
+    if (!Array.isArray(blocks) || !blocks.length) blocks = SEED.slice();
+    try { floats = f ? JSON.parse(f) : []; } catch(e){ floats = []; }
+    if (!Array.isArray(floats)) floats = [];
+  }
+  function persist(){
+    var st = document.getElementById("status");
+    st.textContent = "Saving…";
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function(){
+      save(BKEY, JSON.stringify(blocks));
+      save(FKEY, JSON.stringify(floats));
+      st.textContent = "All changes saved";
+    }, 500);
+  }
+  function esc(s){ return (s==null?"":String(s)); }
+
+  // ---------- block helpers ----------
+  function findBlock(id){ for (var i=0;i<blocks.length;i++) if (blocks[i].id===id) return i; return -1; }
+  function patchBlock(id, fields){ var i=findBlock(id); if(i<0)return; for(var k in fields) blocks[i][k]=fields[k]; persist(); }
+  function deleteBlock(id){ var i=findBlock(id); if(i<0)return; blocks.splice(i,1); selected=null; render(); persist(); }
+  function duplicateBlock(id){ var i=findBlock(id); if(i<0)return; var copy=JSON.parse(JSON.stringify(blocks[i])); copy.id="b"+Date.now(); blocks.splice(i+1,0,copy); render(); persist(); }
+  function moveBlock(id,dir){ var i=findBlock(id); var j=i+dir; if(j<0||j>=blocks.length)return; var t=blocks[i]; blocks[i]=blocks[j]; blocks[j]=t; render(); persist(); }
+  function changeType(id,type){ patchBlock(id,{type:type}); render(); }
+  function addBlock(type){
+    var nb = { id:"b"+Date.now(), type:type };
+    if (type==="image") { nb.src=""; nb.h=200; nb.label="New image"; }
+    else if (type==="card") { nb.eyebrow="Case Study"; nb.src=""; nb.name="Name · Age"; nb.stat="RESULT"; nb.quote="Their story — click to edit."; }
+    else if (type==="divider") {}
+    else nb.text = "New " + TYPE_LABELS[type].toLowerCase() + " — click to edit";
+    var selIdx = selected ? findBlock(selected) : -1;
+    var at = selIdx>=0 ? selIdx+1 : 0;
+    blocks.splice(at, 0, nb);
+    selected = nb.id;
+    render(); persist();
+    setTimeout(function(){ var el=document.getElementById("blk-"+nb.id); if(el) el.scrollIntoView({behavior:"smooth", block:"center"}); }, 60);
+  }
+  function resetAll(){
+    if (!confirm("Reset to the original BBA webinar content? This wipes your edits and floating text.")) return;
+    blocks = SEED.slice(); floats = []; selected=null; selFloat=null; render(); persist();
+  }
+
+  // ---------- float helpers ----------
+  function findFloat(id){ for (var i=0;i<floats.length;i++) if (floats[i].id===id) return i; return -1; }
+  function patchFloat(id, fields){ var i=findFloat(id); if(i<0)return; for(var k in fields) floats[i][k]=fields[k]; persist(); }
+  function deleteFloat(id){ var i=findFloat(id); if(i<0)return; floats.splice(i,1); selFloat=null; render(); persist(); }
+  function addFloat(x,y){
+    var nf = { id:"f"+Date.now(), kind:"text", x:x, y:y, w:260, text:"Type here", size:18, color:"#ffffff", weight:700 };
+    floats.push(nf); selFloat=nf.id; render(); persist();
+  }
+  function addFloatImage(){
+    var file=document.createElement("input"); file.type="file"; file.accept="image/*";
+    file.addEventListener("change", function(){
+      var f=file.files&&file.files[0]; if(!f) return;
+      var r=new FileReader();
+      r.onload=function(){
+        var nf={ id:"f"+Date.now(), kind:"image", x:140, y:140, w:240, src:r.result, radius:0 };
+        floats.push(nf); selFloat=nf.id; render(); persist();
+      };
+      r.readAsDataURL(f);
+    });
+    file.click();
+  }
+
+  // ---------- rendering ----------
+  var dragId = null;
+
+  function makeEditable(el, field, target, isFloat){
+    el.contentEditable = "true";
+    el.textContent = target[field] != null ? target[field] : "";
+    el.addEventListener("mousedown", function(e){ e.stopPropagation(); });
+    el.addEventListener("click", function(e){ e.stopPropagation(); });
+    el.addEventListener("input", function(){
+      var fields = {}; fields[field] = el.innerText;
+      if (isFloat) patchFloat(target.id, fields); else patchBlock(target.id, fields);
+    });
+  }
+
+  function blockEl(b){
+    var wrap = document.createElement("div");
+    wrap.className = "block" + (selected===b.id?" sel":"") + (dragId===b.id?" dragging":"");
+    wrap.id = "blk-" + b.id;
+    wrap.setAttribute("draggable","false");
+    wrap.addEventListener("click", function(){ selected=b.id; selFloat=null; render(); });
+
+    // grip — only this enables dragging
+    var grip = document.createElement("div");
+    grip.className = "grip"; grip.textContent = "\u2823"; grip.title="Drag to reorder";
+    grip.addEventListener("mousedown", function(){ wrap.setAttribute("draggable","true"); });
+    grip.addEventListener("mouseup", function(){ wrap.setAttribute("draggable","false"); });
+    wrap.appendChild(grip);
+
+    wrap.addEventListener("dragstart", function(){ dragId=b.id; });
+    wrap.addEventListener("dragenter", function(e){ e.preventDefault(); if(dragId && dragId!==b.id){ wrap.classList.add("over"); } });
+    wrap.addEventListener("dragleave", function(){ wrap.classList.remove("over"); });
+    wrap.addEventListener("dragover", function(e){ e.preventDefault(); });
+    wrap.addEventListener("drop", function(e){ e.preventDefault(); wrap.classList.remove("over"); doDrop(b.id); });
+    wrap.addEventListener("dragend", function(){ wrap.setAttribute("draggable","false"); dragId=null; render(); });
+
+    if (selected===b.id) {
+      var tb = document.createElement("div"); tb.className="toolbar";
+      tb.appendChild(toolBtn("\u2191", function(e){ e.stopPropagation(); moveBlock(b.id,-1); }));
+      tb.appendChild(toolBtn("\u2193", function(e){ e.stopPropagation(); moveBlock(b.id,1); }));
+      tb.appendChild(toolBtn("\u29C9", function(e){ e.stopPropagation(); duplicateBlock(b.id); }));
+      tb.appendChild(toolBtn("\u2715", function(e){ e.stopPropagation(); deleteBlock(b.id); }, true));
+      wrap.appendChild(tb);
+    }
+
+    if (b.type==="divider") {
+      var d=document.createElement("div"); d.className="divider-line"; wrap.appendChild(d); return wrap;
+    }
+    if (b.type==="image") {
+      var iw=document.createElement("div"); iw.className="imgwrap";
+      if (b.src) {
+        var im=document.createElement("img"); im.src=b.src; im.alt=b.label||"";
+        im.style.height=b.h+"px"; im.style.objectFit="contain";
+        iw.appendChild(im);
+      } else {
+        var ph=document.createElement("div"); ph.className="imgph"; ph.style.height=b.h+"px"; ph.textContent="No image — upload or paste a URL"; iw.appendChild(ph);
+      }
+      wrap.appendChild(iw); applyStyle(iw, b);
+
+      // FREE-MOVE: image floats within the page where it sits, draggable + resizable
+      if (b.free) {
+        iw.style.position = "relative";
+        iw.style.left = (b.fx||0) + "px";
+        iw.style.top = (b.fy||0) + "px";
+        iw.style.cursor = "move";
+        iw.style.display = "inline-block";
+        if (b.fw) { iw.style.width = b.fw + "px"; var imel=iw.querySelector("img"); if(imel){ imel.style.width="100%"; imel.style.height="auto"; } }
+        iw.addEventListener("mousedown", function(e){
+          if (e.target.classList.contains("fresize")) return;
+          e.stopPropagation(); selected=b.id; selFloat=null;
+          var sx=e.clientX, sy=e.clientY, ox=b.fx||0, oy=b.fy||0;
+          function mv(ev){ var nx=ox+ev.clientX-sx, ny=oy+ev.clientY-sy; patchBlock(b.id,{fx:nx, fy:ny}); iw.style.left=nx+"px"; iw.style.top=ny+"px"; }
+          function up(){ document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); persist(); }
+          document.addEventListener("mousemove",mv); document.addEventListener("mouseup",up);
+        });
+        if (selected===b.id) {
+          var frz=document.createElement("div"); frz.className="fresize resize"; frz.style.position="absolute"; frz.style.right="-7px"; frz.style.bottom="-7px";
+          frz.addEventListener("mousedown", function(e){
+            e.stopPropagation(); var sx=e.clientX, ow=b.fw||iw.offsetWidth;
+            function mv(ev){ var nw=Math.max(40, ow+ev.clientX-sx); patchBlock(b.id,{fw:nw}); iw.style.width=nw+"px"; var i2=iw.querySelector("img"); if(i2){ i2.style.width="100%"; i2.style.height="auto"; } }
+            function up(){ document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); persist(); }
+            document.addEventListener("mousemove",mv); document.addEventListener("mouseup",up);
+          });
+          iw.appendChild(frz);
+        }
+      }
+
+      if (selected===b.id) wrap.appendChild(imageControls(b, true));
+      return wrap;
+    }
+    if (b.type==="card") {
+      var c=document.createElement("div"); c.className="card";
+      if (b.src){ var ci=document.createElement("img"); ci.src=b.src; ci.alt=b.name||""; c.appendChild(ci); }
+      else { var cp=document.createElement("div"); cp.className="ph"; cp.textContent="photo"; c.appendChild(cp); }
+      var right=document.createElement("div"); right.style.flex="1";
+      var eb=document.createElement("div"); eb.className="eyebrow"; makeEditable(eb,"eyebrow",b); right.appendChild(eb);
+      right.appendChild(spacer(6));
+      var nm=document.createElement("div"); nm.className="cname"; makeEditable(nm,"name",b); right.appendChild(nm);
+      var stt=document.createElement("div"); stt.className="cstat"; makeEditable(stt,"stat",b); right.appendChild(stt);
+      var q=document.createElement("div"); q.className="cquote"; makeEditable(q,"quote",b); right.appendChild(q);
+      if (selected===b.id) right.appendChild(imageControls(b, false));
+      c.appendChild(right); applyStyle(c, b); wrap.appendChild(c); return wrap;
+    }
+    // text-like
+    if (selected===b.id) {
+      var ts=document.createElement("div"); ts.className="typesel";
+      var sel=document.createElement("select"); sel.className="mini";
+      TEXT_TYPES.forEach(function(t){ var o=document.createElement("option"); o.value=t; o.textContent=TYPE_LABELS[t]; if(t===b.type)o.selected=true; sel.appendChild(o); });
+      sel.addEventListener("mousedown", function(e){ e.stopPropagation(); });
+      sel.addEventListener("click", function(e){ e.stopPropagation(); });
+      sel.addEventListener("change", function(){ changeType(b.id, sel.value); });
+      ts.appendChild(sel); wrap.appendChild(ts);
+    }
+    var t=document.createElement("div"); t.className=b.type; makeEditable(t,"text",b); applyStyle(t, b); wrap.appendChild(t);
+    return wrap;
+  }
+
+  // apply a block's custom style object (b.st) to a DOM element, overriding CSS defaults
+  function applyStyle(el, b){
+    var st = b.st || {};
+    if (st.fontFamily) el.style.fontFamily = st.fontFamily;
+    if (st.fontSize != null) el.style.fontSize = st.fontSize + "px";
+    if (st.color) el.style.color = st.color;
+    if (st.align) el.style.textAlign = st.align;
+    if (st.weight != null) el.style.fontWeight = st.weight;
+    if (st.lineHeight != null) el.style.lineHeight = st.lineHeight;
+    if (st.mt != null) el.style.marginTop = st.mt + "px";
+    if (st.mb != null) el.style.marginBottom = st.mb + "px";
+    if (st.ml != null) el.style.marginLeft = st.ml + "px";
+    if (st.mr != null) el.style.marginRight = st.mr + "px";
+    if (st.pt != null) el.style.paddingTop = st.pt + "px";
+    if (st.pb != null) el.style.paddingBottom = st.pb + "px";
+    if (st.pl != null) el.style.paddingLeft = st.pl + "px";
+    if (st.pr != null) el.style.paddingRight = st.pr + "px";
+    if (st.maxWidth != null) { el.style.maxWidth = st.maxWidth + "px"; }
+    if (st.bg) el.style.background = st.bg;
+    // text decoration & transform
+    el.style.fontStyle = st.italic ? "italic" : "";
+    el.style.textDecoration = st.underline ? "underline" : "";
+    el.style.textTransform = st.upper ? "uppercase" : "";
+    if (st.letterSpacing != null) el.style.letterSpacing = st.letterSpacing + "px";
+    // border
+    if (st.borderW != null && st.borderW > 0) {
+      el.style.border = st.borderW + "px solid " + (st.borderColor || "#ffffff");
+    } else { el.style.border = ""; }
+    if (st.radius != null) el.style.borderRadius = st.radius + "px";
+    // opacity
+    if (st.opacity != null) el.style.opacity = (st.opacity / 100);
+    // shadow
+    if (st.shadow) el.style.boxShadow = "0 " + (st.shadowY!=null?st.shadowY:8) + "px " + (st.shadowBlur!=null?st.shadowBlur:24) + "px rgba(0,0,0," + ((st.shadowOpacity!=null?st.shadowOpacity:40)/100) + ")";
+    else el.style.boxShadow = "";
+  }
+
+  function imageControls(b, showHeight){
+    var box=document.createElement("div"); box.className="imgctrl";
+    box.addEventListener("mousedown", function(e){ e.stopPropagation(); });
+    box.addEventListener("click", function(e){ e.stopPropagation(); });
+    var btn=document.createElement("button"); btn.className="uploadbtn"; btn.textContent="Upload photo";
+    var file=document.createElement("input"); file.type="file"; file.accept="image/*"; file.style.display="none";
+    btn.addEventListener("click", function(){ file.click(); });
+    file.addEventListener("change", function(){ var f=file.files&&file.files[0]; if(!f)return; var r=new FileReader(); r.onload=function(){ patchBlock(b.id,{src:r.result}); render(); }; r.readAsDataURL(f); });
+    var url=document.createElement("input"); url.type="text"; url.style.flex="1"; url.placeholder="…or paste image URL";
+    url.value = (b.src && b.src.indexOf("data:")===0) ? "(uploaded image)" : (b.src||"");
+    url.addEventListener("input", function(){ patchBlock(b.id,{src:url.value}); });
+    url.addEventListener("change", function(){ render(); });
+    box.appendChild(btn); box.appendChild(url);
+    if (showHeight){ var h=document.createElement("input"); h.type="number"; h.value=b.h; h.title="Height (px)"; h.style.width="60px"; h.addEventListener("input", function(){ patchBlock(b.id,{h:Number(h.value)}); render(); }); box.appendChild(h); }
+    box.appendChild(file);
+    // Free move toggle — flips this image between in-flow and draggable
+    if (showHeight){
+      var fm=document.createElement("button");
+      fm.className="uploadbtn"; fm.style.marginTop="8px"; fm.style.width="100%";
+      fm.style.background = b.free ? "#1c1c1c" : ACCENT;
+      fm.style.color = b.free ? "#fff" : "#000";
+      fm.textContent = b.free ? "✓ Free move ON — drag the image" : "Enable free move (drag anywhere)";
+      fm.addEventListener("click", function(){ patchBlock(b.id,{free: !b.free, fx:b.fx||0, fy:b.fy||0}); render(); });
+      var fmWrap=document.createElement("div"); fmWrap.style.width="100%"; fmWrap.appendChild(fm); box.appendChild(fmWrap);
+      box.style.flexWrap="wrap";
+    }
+    return box;
+  }
+
+  function floatEl(f){
+    var d=document.createElement("div"); d.className="float"+(selFloat===f.id?" sel":"");
+    d.style.left=f.x+"px"; d.style.top=f.y+"px"; d.style.width=f.w+"px";
+    d.addEventListener("click", function(e){ e.stopPropagation(); selFloat=f.id; selected=null; render(); });
+    d.addEventListener("mousedown", function(e){
+      if (e.target.isContentEditable || e.target.closest(".ftool") || e.target.classList.contains("resize")) return;
+      e.stopPropagation(); selFloat=f.id; selected=null;
+      var sx=e.clientX, sy=e.clientY, ox=f.x, oy=f.y;
+      function mv(ev){ patchFloat(f.id,{x:Math.max(0,ox+ev.clientX-sx), y:Math.max(0,oy+ev.clientY-sy)}); d.style.left=floats[findFloat(f.id)].x+"px"; d.style.top=floats[findFloat(f.id)].y+"px"; }
+      function up(){ document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); }
+      document.addEventListener("mousemove",mv); document.addEventListener("mouseup",up);
+    });
+
+    if (f.kind === "image") {
+      if (selFloat===f.id){
+        var itl=document.createElement("div"); itl.className="ftool";
+        itl.addEventListener("mousedown",function(e){ e.stopPropagation(); });
+        var rlab=document.createElement("span"); rlab.textContent="Radius"; rlab.style.cssText="font-size:11px;opacity:.6;align-self:center;";
+        var rad=document.createElement("input"); rad.type="number"; rad.value=f.radius||0; rad.title="Corner radius"; rad.style.width="44px";
+        rad.addEventListener("input",function(){ patchFloat(f.id,{radius:Number(rad.value)}); img.style.borderRadius=Number(rad.value)+"px"; });
+        var rep=document.createElement("button"); rep.className="bbtn"; rep.textContent="\u21BB"; rep.title="Replace image"; rep.style.width="auto"; rep.style.padding="0 8px";
+        rep.addEventListener("click",function(){ var fi=document.createElement("input"); fi.type="file"; fi.accept="image/*"; fi.addEventListener("change",function(){ var ff=fi.files&&fi.files[0]; if(!ff)return; var rr=new FileReader(); rr.onload=function(){ patchFloat(f.id,{src:rr.result}); img.src=rr.result; }; rr.readAsDataURL(ff); }); fi.click(); });
+        var idel=toolBtn("\u2715", function(e){ e.stopPropagation(); deleteFloat(f.id); }, true);
+        itl.appendChild(rlab); itl.appendChild(rad); itl.appendChild(rep); itl.appendChild(idel);
+        d.appendChild(itl);
+      }
+      var img=document.createElement("img"); img.src=f.src; img.style.cssText="width:100%;display:block;border-radius:"+(f.radius||0)+"px;pointer-events:none;";
+      d.appendChild(img);
+      if (selFloat===f.id){
+        var irz=document.createElement("div"); irz.className="resize";
+        irz.addEventListener("mousedown", function(e){
+          e.stopPropagation(); var sx=e.clientX, ow=f.w;
+          function mv(ev){ var nw=Math.max(40, ow+ev.clientX-sx); patchFloat(f.id,{w:nw}); d.style.width=nw+"px"; }
+          function up(){ document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); }
+          document.addEventListener("mousemove",mv); document.addEventListener("mouseup",up);
+        });
+        d.appendChild(irz);
+      }
+      return d;
+    }
+
+    if (selFloat===f.id){
+      var sz=document.createElement("input"); sz.type="number"; sz.value=f.size; sz.title="Font size"; sz.addEventListener("input",function(){ patchFloat(f.id,{size:Number(sz.value)}); txt.style.fontSize=sz.value+"px"; });
+      var fontSel=document.createElement("select"); fontSel.title="Font"; fontSel.style.cssText="background:#111;color:#fff;border:1px solid #2a2a2a;border-radius:5px;font-size:11px;padding:3px 4px;max-width:96px;";
+      FONTS.forEach(function(ff){ var o=document.createElement("option"); o.value=ff.val; o.textContent=ff.label; if(f.font===ff.val)o.selected=true; if(!ff.val&&!f.font)o.selected=true; fontSel.appendChild(o); });
+      fontSel.addEventListener("change", function(){ patchFloat(f.id,{font:fontSel.value}); txt.style.fontFamily=fontSel.value||""; });
+      var col=document.createElement("input"); col.type="color"; col.value=f.color; col.title="Colour"; col.addEventListener("input",function(){ patchFloat(f.id,{color:col.value}); txt.style.color=col.value; });
+      var bld=document.createElement("button"); bld.className="bbtn"+(f.weight>=700?" on":""); bld.textContent="B"; bld.addEventListener("click",function(){ var nw=f.weight>=700?400:800; patchFloat(f.id,{weight:nw}); render(); });
+      var del=toolBtn("\u2715", function(e){ e.stopPropagation(); deleteFloat(f.id); }, true);
+      tl.appendChild(sz); tl.appendChild(fontSel); tl.appendChild(col); tl.appendChild(bld); tl.appendChild(del);
+      d.appendChild(tl);
+    }
+    var txt=document.createElement("div"); txt.style.fontSize=f.size+"px"; txt.style.color=f.color; txt.style.fontWeight=f.weight; txt.style.lineHeight="1.25"; if(f.font) txt.style.fontFamily=f.font;
+    makeEditable(txt,"text",f,true); d.appendChild(txt);
+
+    if (selFloat===f.id){
+      var rz=document.createElement("div"); rz.className="resize";
+      rz.addEventListener("mousedown", function(e){
+        e.stopPropagation(); var sx=e.clientX, ow=f.w;
+        function mv(ev){ var nw=Math.max(80, ow+ev.clientX-sx); patchFloat(f.id,{w:nw}); d.style.width=nw+"px"; }
+        function up(){ document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); }
+        document.addEventListener("mousemove",mv); document.addEventListener("mouseup",up);
+      });
+      d.appendChild(rz);
+    }
+    return d;
+  }
+
+  function toolBtn(label, fn, danger){ var b=document.createElement("button"); b.className="tb"+(danger?" danger":""); b.textContent=label; b.addEventListener("click", fn); return b; }
+  function spacer(px){ var s=document.createElement("div"); s.style.height=px+"px"; return s; }
+
+  // ---------- properties panel ----------
+  function setStyle(b, key, val){ if(!b.st) b.st={}; if(val===""||val==null||(typeof val==="number"&&isNaN(val))) delete b.st[key]; else b.st[key]=val; }
+
+  // apply just this block's style to its on-page element, no full re-render (keeps input focus)
+  function liveApply(b){
+    var el = document.getElementById("blk-"+b.id);
+    if (!el) return;
+    // the styled child is the content node (last meaningful child); re-apply to the right node
+    var node = el.querySelector(".imgwrap") || el.querySelector(".card") || el.querySelector("."+b.type);
+    if (node) applyStyle(node, b);
+  }
+
+  // toggle button group (italic / underline / uppercase)
+  function styleToggles(b){
+    var g=document.createElement("div"); g.className="pgroup";
+    var gl=document.createElement("div"); gl.className="glabel"; gl.textContent="Style"; g.appendChild(gl);
+    var wrap=document.createElement("div"); wrap.className="palign";
+    function tog(key, label, styleCss){
+      var btn=document.createElement("button"); btn.textContent=label;
+      if (styleCss) for (var k in styleCss) btn.style[k]=styleCss[k];
+      if (b.st && b.st[key]) btn.className="on";
+      btn.addEventListener("click", function(){
+        setStyle(b, key, (b.st&&b.st[key]) ? "" : true);
+        liveApply(b); persist();
+        btn.className = (b.st&&b.st[key]) ? "on" : "";
+      });
+      return btn;
+    }
+    wrap.appendChild(tog("italic","I",{fontStyle:"italic"}));
+    wrap.appendChild(tog("underline","U",{textDecoration:"underline"}));
+    wrap.appendChild(tog("upper","AA",{fontSize:"11px",letterSpacing:"1px"}));
+    g.appendChild(wrap); return g;
+  }
+
+  // sets two style keys to the same value (e.g. top+bottom padding) live
+  function pairPadRow(label, b, keys, ph){
+    var row=document.createElement("div"); row.className="prow";
+    var l=document.createElement("label"); l.textContent=label; row.appendChild(l);
+    var inp=document.createElement("input"); inp.type="number"; inp.placeholder=ph||"";
+    inp.value=(b.st&&b.st[keys[0]]!=null)?b.st[keys[0]]:"";
+    inp.addEventListener("input", function(){ var v=inp.value===""?"":Number(inp.value); keys.forEach(function(k){ setStyle(b,k,v); }); liveApply(b); persist(); });
+    row.appendChild(inp); return row;
+  }
+
+  function fontRow(b){
+    var row=document.createElement("div"); row.className="prow";
+    var l=document.createElement("label"); l.textContent="Font"; row.appendChild(l);
+    var sel=document.createElement("select");
+    FONTS.forEach(function(f){ var o=document.createElement("option"); o.value=f.val; o.textContent=f.label; if(b.st&&b.st.fontFamily===f.val) o.selected=true; if(!f.val && !(b.st&&b.st.fontFamily)) o.selected=true; o.style.fontFamily=f.val||"inherit"; sel.appendChild(o); });
+    sel.addEventListener("change", function(){ setStyle(b,"fontFamily", sel.value); liveApply(b); persist(); });
+    row.appendChild(sel); return row;
+  }
+
+  function numRow(label, b, key, ph){
+    var row=document.createElement("div"); row.className="prow";
+    var l=document.createElement("label"); l.textContent=label; row.appendChild(l);
+    var inp=document.createElement("input"); inp.type="number"; inp.placeholder=ph||""; inp.value=(b.st&&b.st[key]!=null)?b.st[key]:"";
+    inp.addEventListener("input", function(){ setStyle(b,key, inp.value===""?"":Number(inp.value)); liveApply(b); persist(); });
+    row.appendChild(inp); return row;
+  }
+  function colorRow(label, b, key){
+    var row=document.createElement("div"); row.className="prow";
+    var l=document.createElement("label"); l.textContent=label; row.appendChild(l);
+    var inp=document.createElement("input"); inp.type="color"; inp.value=(b.st&&b.st[key])||"#ffffff";
+    inp.addEventListener("input", function(){ setStyle(b,key,inp.value); liveApply(b); persist(); });
+    row.appendChild(inp); return row;
+  }
+  function quad(label, b, keys){
+    var g=document.createElement("div"); g.className="pgroup";
+    var gl=document.createElement("div"); gl.className="glabel"; gl.textContent=label; g.appendChild(gl);
+    var grid=document.createElement("div"); grid.className="pquad";
+    var names=["Top","Right","Bottom","Left"];
+    keys.forEach(function(k,i){
+      var cell=document.createElement("div"); cell.className="qcell";
+      var sp=document.createElement("span"); sp.textContent=names[i]; cell.appendChild(sp);
+      var inp=document.createElement("input"); inp.type="number"; inp.value=(b.st&&b.st[k]!=null)?b.st[k]:"";
+      inp.addEventListener("input", function(){ setStyle(b,k, inp.value===""?"":Number(inp.value)); liveApply(b); persist(); });
+      cell.appendChild(inp); grid.appendChild(cell);
+    });
+    g.appendChild(grid); return g;
+  }
+  function alignRow(b){
+    var g=document.createElement("div"); g.className="pgroup";
+    var gl=document.createElement("div"); gl.className="glabel"; gl.textContent="Text align"; g.appendChild(gl);
+    var wrap=document.createElement("div"); wrap.className="palign";
+    [["left","\u2190"],["center","\u2194"],["right","\u2192"]].forEach(function(pair){
+      var btn=document.createElement("button"); btn.textContent=pair[1];
+      if (b.st&&b.st.align===pair[0]) btn.className="on";
+      btn.addEventListener("click", function(){ setStyle(b,"align",pair[0]); liveApply(b); persist();
+        wrap.querySelectorAll("button").forEach(function(x){ x.className=""; }); btn.className="on"; });
+      wrap.appendChild(btn);
+    });
+    g.appendChild(wrap); return g;
+  }
+
+  var lastFocusPanel=false;
+  function restoreFocus(){ }
+
+  function renderProps(){
+    var panel=document.getElementById("props");
+    var b = selected ? blocks[findBlock(selected)] : null;
+    if (!b){ panel.className="hidden"; panel.innerHTML=""; return; }
+    panel.className="";
+    panel.innerHTML="";
+
+    var pt=document.createElement("div"); pt.className="ptitle"; pt.textContent="Editing"; panel.appendChild(pt);
+    var pk=document.createElement("div"); pk.className="pkind"; pk.textContent=TYPE_LABELS[b.type]||b.type; panel.appendChild(pk);
+
+    // typography (text-like + card)
+    if (b.type!=="image" && b.type!=="divider"){
+      var tg=document.createElement("div"); tg.className="pgroup";
+      var tl=document.createElement("div"); tl.className="glabel"; tl.textContent="Typography"; tg.appendChild(tl);
+      tg.appendChild(fontRow(b));
+      tg.appendChild(numRow("Size", b, "fontSize", "auto"));
+      tg.appendChild(numRow("Weight", b, "weight", "auto"));
+      tg.appendChild(numRow("Line ht", b, "lineHeight", "auto"));
+      tg.appendChild(numRow("Letter sp", b, "letterSpacing", "0"));
+      tg.appendChild(colorRow("Colour", b, "color"));
+      panel.appendChild(tg);
+      panel.appendChild(styleToggles(b));
+      panel.appendChild(alignRow(b));
+    }
+
+    // button-specific choices
+    if (b.type==="button"){
+      var btg=document.createElement("div"); btg.className="pgroup";
+      var btl=document.createElement("div"); btl.className="glabel"; btl.textContent="Button"; btg.appendChild(btl);
+      btg.appendChild(colorRow("Fill", b, "bg"));
+      btg.appendChild(colorRow("Text", b, "color"));
+      btg.appendChild(numRow("Radius", b, "radius", "10"));
+      // V padding sets top+bottom together; H padding sets left+right together
+      btg.appendChild(pairPadRow("V padding", b, ["pt","pb"], "13"));
+      btg.appendChild(pairPadRow("H padding", b, ["pl","pr"], "26"));
+      panel.appendChild(btg);
+
+      // shape presets
+      var sp=document.createElement("div"); sp.className="pgroup";
+      var spl=document.createElement("div"); spl.className="glabel"; spl.textContent="Shape"; sp.appendChild(spl);
+      var sprow=document.createElement("div"); sprow.className="palign";
+      [["Square",0],["Round",10],["Pill",999]].forEach(function(pair){
+        var btn=document.createElement("button"); btn.textContent=pair[0];
+        if (b.st && b.st.radius===pair[1]) btn.className="on";
+        btn.addEventListener("click", function(){ setStyle(b,"radius",pair[1]); liveApply(b); persist();
+          sprow.querySelectorAll("button").forEach(function(x){ x.className=""; }); btn.className="on"; });
+        sprow.appendChild(btn);
+      });
+      sp.appendChild(sprow); panel.appendChild(sp);
+
+      // colour presets (BBA brand quick picks)
+      var cp=document.createElement("div"); cp.className="pgroup";
+      var cpl=document.createElement("div"); cpl.className="glabel"; cpl.textContent="Quick colours"; cp.appendChild(cpl);
+      var cprow=document.createElement("div"); cprow.style.cssText="display:flex;gap:6px;flex-wrap:wrap;";
+      [["#38b6ff","#000000"],["#000000","#ffffff"],["#ffffff","#000000"],["#1db954","#ffffff"],["#ff4757","#ffffff"]].forEach(function(combo){
+        var sw=document.createElement("button"); sw.title="Fill "+combo[0]; sw.style.cssText="width:30px;height:30px;border-radius:6px;border:1px solid #2a2a2a;cursor:pointer;background:"+combo[0];
+        sw.addEventListener("click", function(){ setStyle(b,"bg",combo[0]); setStyle(b,"color",combo[1]); liveApply(b); persist(); });
+        cprow.appendChild(sw);
+      });
+      cp.appendChild(cprow); panel.appendChild(cp);
+    }
+
+    // image height shortcut
+    if (b.type==="image"){
+      var ig=document.createElement("div"); ig.className="pgroup";
+      var igl=document.createElement("div"); igl.className="glabel"; igl.textContent="Image"; ig.appendChild(igl);
+      var row=document.createElement("div"); row.className="prow";
+      var l=document.createElement("label"); l.textContent="Height"; row.appendChild(l);
+      var inp=document.createElement("input"); inp.type="number"; inp.value=b.h;
+      inp.addEventListener("input", function(){ patchBlock(b.id,{h:Number(inp.value)}); var el=document.getElementById("blk-"+b.id); var img=el&&(el.querySelector("img")||el.querySelector(".imgph")); if(img) img.style.height=Number(inp.value)+"px"; });
+      row.appendChild(inp); ig.appendChild(row); panel.appendChild(ig);
+    }
+
+    // spacing — applies to all
+    panel.appendChild(quad("Margin (px)", b, ["mt","mr","mb","ml"]));
+    panel.appendChild(quad("Padding (px)", b, ["pt","pr","pb","pl"]));
+
+    // width
+    var wg=document.createElement("div"); wg.className="pgroup";
+    var wgl=document.createElement("div"); wgl.className="glabel"; wgl.textContent="Width"; wg.appendChild(wgl);
+    wg.appendChild(numRow("Max width", b, "maxWidth", "full"));
+    panel.appendChild(wg);
+
+    // background
+    panel.appendChild((function(){ var g=document.createElement("div"); g.className="pgroup"; var gl=document.createElement("div"); gl.className="glabel"; gl.textContent="Background"; g.appendChild(gl); g.appendChild(colorRow("Fill", b, "bg")); return g; })());
+
+    // border & corners
+    var bg2=document.createElement("div"); bg2.className="pgroup";
+    var bgl=document.createElement("div"); bgl.className="glabel"; bgl.textContent="Border & corners"; bg2.appendChild(bgl);
+    bg2.appendChild(numRow("Thickness", b, "borderW", "0"));
+    bg2.appendChild(colorRow("Border", b, "borderColor"));
+    bg2.appendChild(numRow("Radius", b, "radius", "0"));
+    panel.appendChild(bg2);
+
+    // opacity
+    var og=document.createElement("div"); og.className="pgroup";
+    var ogl=document.createElement("div"); ogl.className="glabel"; ogl.textContent="Opacity (%)"; og.appendChild(ogl);
+    og.appendChild(numRow("Opacity", b, "opacity", "100"));
+    panel.appendChild(og);
+
+    // shadow
+    var sg=document.createElement("div"); sg.className="pgroup";
+    var sgl=document.createElement("div"); sgl.className="glabel"; sgl.textContent="Shadow"; sg.appendChild(sgl);
+    var srow=document.createElement("div"); srow.className="palign";
+    var stog=document.createElement("button"); stog.textContent = (b.st&&b.st.shadow) ? "On" : "Off"; if(b.st&&b.st.shadow) stog.className="on";
+    stog.addEventListener("click", function(){ setStyle(b,"shadow",(b.st&&b.st.shadow)?"":true); liveApply(b); persist(); stog.textContent=(b.st&&b.st.shadow)?"On":"Off"; stog.className=(b.st&&b.st.shadow)?"on":""; });
+    srow.appendChild(stog); sg.appendChild(srow);
+    sg.appendChild(numRow("Distance", b, "shadowY", "8"));
+    sg.appendChild(numRow("Blur", b, "shadowBlur", "24"));
+    sg.appendChild(numRow("Darkness", b, "shadowOpacity", "40"));
+    panel.appendChild(sg);
+
+    var note=document.createElement("div"); note.className="pnote"; note.textContent="Leave a field blank to use the default. Changes apply live and save automatically.";
+    panel.appendChild(note);
+  }
+
+  function doDrop(targetId){
+    if (!dragId || dragId===targetId){ dragId=null; return; }
+    var from=findBlock(dragId), to=findBlock(targetId);
+    var moved=blocks.splice(from,1)[0];
+    blocks.splice(to,0,moved);
+    dragId=null; render(); persist();
+  }
+
+  function render(){
+    var page=document.getElementById("page");
+    page.innerHTML="";
+    blocks.forEach(function(b){ page.appendChild(blockEl(b)); });
+    // floats live on the canvas (outside #page so coords are canvas-relative)
+    var canvas=document.getElementById("canvas");
+    var old=canvas.querySelectorAll(".float"); old.forEach(function(n){ n.remove(); });
+    floats.forEach(function(f){ canvas.appendChild(floatEl(f)); });
+    renderProps();
+  }
+
+  // ---------- wire up ----------
+  function init(){
+    loadState();
+    var addBtns=document.getElementById("addBtns");
+    ADD_TYPES.forEach(function(t){ var btn=document.createElement("button"); btn.className="addbtn"; btn.textContent="+ "+TYPE_LABELS[t]; btn.addEventListener("click", function(){ addBlock(t); }); addBtns.appendChild(btn); });
+    document.getElementById("addFloatBtn").addEventListener("click", function(){ addFloat(120,120); });
+    document.getElementById("addFloatImgBtn").addEventListener("click", function(){ addFloatImage(); });
+    document.getElementById("resetBtn").addEventListener("click", resetAll);
+
+    var canvas=document.getElementById("canvas");
+    canvas.addEventListener("click", function(e){ if(e.target===canvas){ selFloat=null; selected=null; render(); } });
+    canvas.addEventListener("dblclick", function(e){
+      if (e.target!==canvas && e.target.id!=="page" && !e.target.classList.contains("footer")) return;
+      var rect=canvas.getBoundingClientRect();
+      var x=e.clientX-rect.left+canvas.scrollLeft;
+      var y=e.clientY-rect.top+canvas.scrollTop;
+      addFloat(Math.max(0,x-130), Math.max(0,y-20));
+    });
+
+    render();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
